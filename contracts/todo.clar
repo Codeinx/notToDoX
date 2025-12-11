@@ -51,11 +51,11 @@
 ;; Create a new todo
 (define-public (create-todo (title (string-utf8 200)) (description (optional (string-utf8 1000))))
     (let (
-        (caller (as-contract tx-sender))
+        (caller tx-sender)
         (todo-id (next-todo-id))
         (block-height (block-height))
     )
-        (asserts! (is-eq (len title) u0) (err ERR-INVALID-INPUT))
+        (asserts! (> (len title) u0) (err ERR-INVALID-INPUT))
         (map-set todos (tuple (owner caller) (id todo-id)) {
             id: todo-id,
             title: title,
@@ -78,7 +78,7 @@
         (block-height (block-height))
     )
         (asserts! (is-some todo-data) (err ERR-TODO-NOT-FOUND))
-        (asserts! (is-eq (len title) u0) (err ERR-INVALID-INPUT))
+        (asserts! (> (len title) u0) (err ERR-INVALID-INPUT))
         (let ((todo (unwrap-panic todo-data)))
             (map-set todos todo-key {
                 id: todo-id,
@@ -147,7 +147,7 @@
         (todo-data (map-get? todos todo-key))
         (block-height (block-height))
     )
-        (asserts! (asserts! (is-some todo-data) (err ERR-TODO-NOT-FOUND))
+        (asserts! (is-some todo-data) (err ERR-TODO-NOT-FOUND))
         (let ((todo (unwrap-panic todo-data)))
             (map-set todos todo-key {
                 id: todo-id,
@@ -194,19 +194,23 @@
 ;; Get completed todo count for a user
 (define-read-only (get-completed-count (owner principal))
     (let ((todo-ids (get-user-todos owner)))
-        (fold (lambda ((id uint) (count uint))
-            (let ((todo-data (map-get? todos (tuple (owner owner) (id id)))))
-                (if (is-some todo-data)
-                    (let ((todo (unwrap-panic todo-data)))
-                        (if (get completed todo)
-                            (+ count u1)
-                            count
+        (fold 
+            (lambda ((acc uint) (id uint))
+                (let ((todo-data (map-get? todos (tuple (owner owner) (id id)))))
+                    (if (is-some todo-data)
+                        (let ((todo (unwrap-panic todo-data)))
+                            (if (get completed todo)
+                                (+ acc u1)
+                                acc
+                            )
                         )
+                        acc
                     )
-                    count
                 )
-            )
-        ) u0 todo-ids)
+            ) 
+            u0 
+            todo-ids
+        )
     )
 )
 
